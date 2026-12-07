@@ -23,6 +23,7 @@ public class DoorController : MonoBehaviour
     private Quaternion closedRotation;
     private Quaternion openedRotation;
     private Coroutine animationCoroutine;
+    private DoorNoise doorNoise;
 
     private bool isOpen;
     private bool isLocked;
@@ -43,13 +44,15 @@ public class DoorController : MonoBehaviour
 
     private void Awake()
     {
+        doorNoise = GetComponent<DoorNoise>();
+
         if (doorPivot == null)
             doorPivot = transform;
 
         closedRotation = doorPivot.localRotation;
 
         openedRotation = closedRotation *
-            Quaternion.Euler(0f, 0f, -openAngle);
+                         Quaternion.Euler(0f, 0f, -openAngle);
 
         isOpen = startsOpen;
         isLocked = startsLocked;
@@ -141,6 +144,9 @@ public class DoorController : MonoBehaviour
         bool wasOpen = isOpen;
         isOpen = open;
 
+        if (!wasOpen && open)
+            doorNoise?.EmitOpeningNoise();
+
         animationCoroutine = StartCoroutine(
             RotateDoor(
                 open ? openedRotation : closedRotation,
@@ -176,6 +182,10 @@ public class DoorController : MonoBehaviour
         animationCoroutine = null;
 
         if (notifyClosed)
+        {
+            doorNoise?.EmitClosingNoise();
+
             OnDoorClosed?.Invoke();
+        }
     }
 }

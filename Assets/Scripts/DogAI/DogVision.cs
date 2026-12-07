@@ -6,47 +6,97 @@ public class DogVision : MonoBehaviour
     [SerializeField] private Transform eyePoint;
     [SerializeField] private Transform player;
 
-    [Header("Vision Settings")]
-    [SerializeField, Min(0.1f)] private float viewDistance = 12f;
+    [Header("Main Vision")]
+    [SerializeField, Min(0.1f)]
+    private float viewDistance = 12f;
 
-    [Range(0f, 360f)]
-    [SerializeField] private float viewAngle = 110f;
+    [SerializeField, Range(0f, 360f)]
+    private float viewAngle = 110f;
 
     [SerializeField] private LayerMask obstacleLayers;
+
+    [Header("Peripheral Vision")]
+    [SerializeField] private bool usePeripheralVision = true;
+
+    [SerializeField, Min(0.1f)]
+    private float peripheralDistance = 6f;
+
+    [SerializeField, Range(0f, 360f)]
+    private float peripheralAngle = 150f;
+
+    [SerializeField, Min(0.01f)]
+    private float peripheralDetectionTime = 3f;
+
+    [Header("Proximity Detection")]
+    [SerializeField] private bool useProximityDetection = true;
+
+    [SerializeField, Min(0.1f)]
+    private float proximityRadius = 1.5f;
+
+    [SerializeField, Min(0.01f)]
+    private float proximityDetectionTime = 0.3f;
+
+    [Header("Distance Detection")]
+    [SerializeField] private bool useDistanceDetection = true;
+
+    [SerializeField, Range(0.1f, 1f)]
+    private float closeDetectionMultiplier = 0.35f;
+
+    [SerializeField, Min(1f)]
+    private float farDetectionMultiplier = 1.3f;
 
     [Header("Crouch Detection")]
     [SerializeField] private bool useCrouchDetection = true;
     [SerializeField] private KeyCode crouchKey = KeyCode.LeftControl;
 
-    [Range(0.1f, 1f)]
-    [SerializeField] private float crouchVisibilityMultiplier = 0.5f;
+    [SerializeField, Range(0.1f, 1f)]
+    private float crouchVisibilityMultiplier = 0.5f;
 
     [Header("Candle Detection")]
     [SerializeField] private bool useCandleDetection = true;
     [SerializeField] private Light candleLight;
 
-    [Range(1f, 3f)]
-    [SerializeField] private float candleVisibilityMultiplier = 1.5f;
+    [SerializeField, Range(1f, 3f)]
+    private float candleVisibilityMultiplier = 1.5f;
 
     [Header("Detection Time")]
-    [SerializeField, Min(0.01f)] private float detectionTime = 1.5f;
-    [SerializeField, Min(0.01f)] private float detectionLossSpeed = 1.5f;
+    [SerializeField, Min(0.01f)]
+    private float detectionTime = 1.5f;
+
+    [SerializeField, Min(0.01f)]
+    private float detectionLossSpeed = 1.5f;
 
     [Header("Debug")]
     [SerializeField] private bool showGizmos = true;
+    [SerializeField] private bool showDebugLogs = false;
 
     private float detectionProgress;
 
     public bool CanSeePlayer { get; private set; }
     public float DetectionProgress => detectionProgress;
 
+    public enum VisionZone
+    {
+        None,
+        Main,
+        Peripheral,
+        Proximity
+    }
+
+    public VisionZone CurrentVisionZone { get; private set; }
+
     private void Update()
     {
-        bool playerVisible = CheckPlayerVisibility();
+        VisionZone previousZone = CurrentVisionZone;
 
-        if (playerVisible)
+        CurrentVisionZone = GetVisionZone(
+            out float currentDetectionTime
+        );
+
+        if (CurrentVisionZone != VisionZone.None)
         {
-            detectionProgress += Time.deltaTime / detectionTime;
+            detectionProgress += Time.deltaTime /
+                Mathf.Max(0.01f, currentDetectionTime);
         }
         else
         {
@@ -57,66 +107,165 @@ public class DogVision : MonoBehaviour
         detectionProgress = Mathf.Clamp01(detectionProgress);
 
         CanSeePlayer = detectionProgress >= 1f;
+
+        if (showDebugLogs &&
+            previousZone != CurrentVisionZone)
+        {
+            Debug.Log(
+                "[DogVision] Zone : " + CurrentVisionZone,
+                this
+            );
+        }
     }
 
-    private bool CheckPlayerVisibility()
+    public bool HasCurrentVisibility()
     {
+        return isActiveAndEnabled && GetVisionZone(out _) != VisionZone.None;
+    }
+
+    private VisionZone GetVisionZone(
+        out float currentDetectionTime)
+    {
+        currentDetectionTime = detectionTime;
+
         if (eyePoint == null || player == null)
-            return false;
-
-        float effectiveDistance = viewDistance;
-
-        // Accroupissement.
-        if (useCrouchDetection && IsPlayerCrouching())
-        {
-            effectiveDistance *= crouchVisibilityMultiplier;
-        }
-
-        // Bougie allumée.
-        if (useCandleDetection &&
-            candleLight != null &&
-            candleLight.enabled &&
-            candleLight.gameObject.activeInHierarchy)
-        {
-            effectiveDistance *= candleVisibilityMultiplier;
-        }
+            return VisionZone.None;
 
         Vector3 targetPosition =
-            player.position + Vector3.up * 1f;
+            player.position + Vector3.up;
 
         Vector3 direction =
             targetPosition - eyePoint.position;
 
         float distance = direction.magnitude;
 
-        if (distance > effectiveDistance)
-            return false;
+        float visibilityMultiplier =
+            GetVisibilityMultiplier();
 
-        float angle = Vector3.Angle(
-            transform.forward,
-            direction.normalized
-        );
+        float mainRange =
+            viewDistance * visibilityMultiplier;
 
-        if (angle > viewAngle * 0.5f)
-            return false;
+        float peripheralRange =
+            peripheralDistance * visibilityMultiplier;
 
+        float maximumRange = mainRange;
+
+        if (usePeripheralVision)
+            maximumRange = Mathf.Max(
+                maximumRange,
+                peripheralRange
+            );
+
+        if (useProximityDetection)
+            maximumRange = Mathf.Max(
+                maximumRange,
+                proximityRadius
+            );
+
+        if (distance > maximumRange)
+            return VisionZone.None;
+
+        // Aucune détection visuelle à travers les obstacles.
         if (Physics.Linecast(
             eyePoint.position,
             targetPosition,
             obstacleLayers,
             QueryTriggerInteraction.Ignore))
         {
-            return false;
+            return VisionZone.None;
         }
 
-        return true;
+        // Détection à 360 degrés.
+        if (useProximityDetection &&
+            distance <= proximityRadius)
+        {
+            currentDetectionTime = proximityDetectionTime;
+
+            return VisionZone.Proximity;
+        }
+
+        float angle = Vector3.Angle(
+            transform.forward,
+            direction
+        );
+
+        // Vision principale.
+        if (distance <= mainRange &&
+            angle <= viewAngle * 0.5f)
+        {
+            currentDetectionTime = GetDetectionTime(
+                detectionTime,
+                distance,
+                mainRange
+            );
+
+            return VisionZone.Main;
+        }
+
+        // Vision périphérique.
+        if (usePeripheralVision &&
+            distance <= peripheralRange &&
+            angle <= peripheralAngle * 0.5f)
+        {
+            currentDetectionTime = GetDetectionTime(
+                peripheralDetectionTime,
+                distance,
+                peripheralRange
+            );
+
+            return VisionZone.Peripheral;
+        }
+
+        return VisionZone.None;
     }
 
-    private bool IsPlayerCrouching()
+    private float GetDetectionTime(
+        float baseTime,
+        float distance,
+        float maximumDistance)
     {
-        // Version temporaire : utilise la touche d'accroupissement.
-        // On pourra ensuite lire directement l'état de PlayerCrouch.
-        return Input.GetKey(crouchKey);
+        if (!useDistanceDetection)
+            return baseTime;
+
+        float ratio = Mathf.Clamp01(
+            distance / Mathf.Max(0.01f, maximumDistance)
+        );
+
+        float multiplier = Mathf.Lerp(
+            closeDetectionMultiplier,
+            farDetectionMultiplier,
+            ratio
+        );
+
+        return baseTime * multiplier;
+    }
+
+    private float GetVisibilityMultiplier()
+    {
+        float multiplier = 1f;
+
+        if (useCrouchDetection &&
+            Input.GetKey(crouchKey))
+        {
+            multiplier *= crouchVisibilityMultiplier;
+        }
+
+        if (useCandleDetection &&
+            candleLight != null &&
+            candleLight.enabled &&
+            candleLight.gameObject.activeInHierarchy)
+        {
+            multiplier *= candleVisibilityMultiplier;
+        }
+
+        return multiplier;
+    }
+
+    private void OnDisable()
+    {
+        detectionProgress = 0f;
+        CanSeePlayer = false;
+        CurrentVisionZone = VisionZone.None;
     }
 
     private void OnDrawGizmosSelected()
@@ -124,29 +273,44 @@ public class DogVision : MonoBehaviour
         if (!showGizmos || eyePoint == null)
             return;
 
-        Gizmos.color = Color.yellow;
+        float multiplier = Application.isPlaying
+            ? GetVisibilityMultiplier()
+            : 1f;
 
-        Vector3 leftDirection =
-            Quaternion.Euler(0f, -viewAngle * 0.5f, 0f)
-            * transform.forward;
+        if (usePeripheralVision)
+        {
+            Gizmos.color = Color.yellow;
 
-        Vector3 rightDirection =
-            Quaternion.Euler(0f, viewAngle * 0.5f, 0f)
-            * transform.forward;
+            DrawVisionCone(
+                peripheralAngle,
+                peripheralDistance * multiplier
+            );
+        }
 
-        Gizmos.DrawRay(
-            eyePoint.position,
-            leftDirection * viewDistance
+        Gizmos.color = Color.green;
+
+        DrawVisionCone(
+            viewAngle,
+            viewDistance * multiplier
         );
 
-        Gizmos.DrawRay(
-            eyePoint.position,
-            rightDirection * viewDistance
-        );
-
-        if (Application.isPlaying && CanSeePlayer && player != null)
+        if (useProximityDetection)
         {
             Gizmos.color = Color.red;
+
+            Gizmos.DrawWireSphere(
+                eyePoint.position,
+                proximityRadius
+            );
+        }
+
+        if (Application.isPlaying &&
+            CurrentVisionZone != VisionZone.None &&
+            player != null)
+        {
+            Gizmos.color = CanSeePlayer
+                ? Color.red
+                : Color.cyan;
 
             Gizmos.DrawLine(
                 eyePoint.position,
@@ -154,5 +318,38 @@ public class DogVision : MonoBehaviour
             );
         }
     }
+
+    private void DrawVisionCone(float angle, float distance)
+    {
+        const int segments = 30;
+
+        Vector3 previousPoint = eyePoint.position;
+
+        for (int i = 0; i <= segments; i++)
+        {
+            float currentAngle = Mathf.Lerp(
+                -angle * 0.5f,
+                angle * 0.5f,
+                (float)i / segments
+            );
+
+            Vector3 direction =
+                Quaternion.Euler(0f, currentAngle, 0f) *
+                transform.forward;
+
+            Vector3 point =
+                eyePoint.position + direction * distance;
+
+            if (i == 0 || i == segments)
+                Gizmos.DrawLine(eyePoint.position, point);
+
+            if (i > 0)
+                Gizmos.DrawLine(previousPoint, point);
+
+            previousPoint = point;
+        }
+    }
 }
+
+
 

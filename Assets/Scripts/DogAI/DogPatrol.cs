@@ -13,6 +13,21 @@ public class DogPatrol : MonoBehaviour
     [SerializeField, Min(0f)] private float minWaitTime = 1f;
     [SerializeField, Min(0f)] private float maxWaitTime = 4f;
 
+    [Header("Random Direction Change")]
+    [SerializeField] private bool enableRandomDirectionChange = true;
+
+    [SerializeField, Range(0f, 1f)]
+    private float directionChangeChance = 0.25f;
+
+    [SerializeField, Min(0.1f)]
+    private float minDirectionChangeInterval = 3f;
+
+    [SerializeField, Min(0.1f)]
+    private float maxDirectionChangeInterval = 8f;
+
+    [SerializeField, Min(0.1f)]
+    private float minimumDestinationDistance = 1.5f;
+
     [Header("Navigation")]
     [SerializeField, Min(1)] private int maxAttempts = 20;
     [SerializeField, Min(0.1f)] private float sampleDistance = 2f;
@@ -30,6 +45,7 @@ public class DogPatrol : MonoBehaviour
     private float waitTimer;
     private float currentWaitTime;
     private float stuckTimer;
+    private float directionChangeTimer;
 
     private bool isWaiting;
 
@@ -51,11 +67,17 @@ public class DogPatrol : MonoBehaviour
 
     private void Update()
     {
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+        if (agent == null ||
+            !agent.enabled ||
+            !agent.isOnNavMesh)
             return;
 
         if (isWaiting)
         {
+            // Attendre que le chien soit réellement arrêté.
+            if (agent.velocity.magnitude > minimumSpeed)
+                return;
+
             waitTimer += Time.deltaTime;
 
             if (waitTimer >= currentWaitTime)
@@ -70,6 +92,13 @@ public class DogPatrol : MonoBehaviour
         if (agent.pathPending)
             return;
 
+        // Aucun chemin actif.
+        if (!agent.hasPath)
+        {
+            StartWaiting();
+            return;
+        }
+
         // Chemin inaccessible.
         if (agent.pathStatus == NavMeshPathStatus.PathInvalid ||
             agent.pathStatus == NavMeshPathStatus.PathPartial)
@@ -79,18 +108,13 @@ public class DogPatrol : MonoBehaviour
             return;
         }
 
-        // Aucun chemin actif.
-        if (!agent.hasPath)
+        // Laisser le NavMeshAgent ralentir naturellement.
+        if (agent.remainingDistance <=
+            agent.stoppingDistance + 0.2f)
         {
-            Log("Aucun chemin : nouvelle destination.");
-            ChooseNewDestination();
-            return;
-        }
+            if (agent.velocity.magnitude <= minimumSpeed)
+                StartWaiting();
 
-        // Destination atteinte.
-        if (agent.remainingDistance <= agent.stoppingDistance + 0.2f)
-        {
-            StartWaiting();
             return;
         }
 
@@ -102,14 +126,53 @@ public class DogPatrol : MonoBehaviour
             if (stuckTimer >= stuckTime)
             {
                 Log("Chien bloqué : nouvelle destination.");
-                stuckTimer = 0f;
                 ChooseNewDestination();
+                return;
             }
         }
         else
         {
             stuckTimer = 0f;
         }
+
+        UpdateRandomDirectionChange();
+    }
+
+    private void UpdateRandomDirectionChange()
+    {
+        if (!enableRandomDirectionChange)
+            return;
+
+        directionChangeTimer -= Time.deltaTime;
+
+        if (directionChangeTimer > 0f)
+            return;
+
+        ResetDirectionChangeTimer();
+
+        if (Random.value > directionChangeChance)
+            return;
+
+        // Conserver le trajet actuel si aucun autre
+        // point accessible n'est trouvé.
+        if (TryChooseDestination(true))
+        {
+            Log("Changement imprévisible de direction.");
+        }
+    }
+
+    private void ResetDirectionChangeTimer()
+    {
+        directionChangeTimer = Random.Range(
+            Mathf.Min(
+                minDirectionChangeInterval,
+                maxDirectionChangeInterval
+            ),
+            Mathf.Max(
+                minDirectionChangeInterval,
+                maxDirectionChangeInterval
+            )
+        );
     }
 
     public void RestartPatrol()
@@ -118,12 +181,15 @@ public class DogPatrol : MonoBehaviour
         stuckTimer = 0f;
         isWaiting = false;
 
-        if (agent == null || !agent.enabled || !agent.isOnNavMesh)
+        ResetDirectionChangeTimer();
+
+        if (agent == null ||
+            !agent.enabled ||
+            !agent.isOnNavMesh)
             return;
 
         agent.isStopped = false;
         agent.speed = patrolSpeed;
-        agent.ResetPath();
 
         ChooseNewDestination();
     }
@@ -139,8 +205,7 @@ public class DogPatrol : MonoBehaviour
             Mathf.Max(minWaitTime, maxWaitTime)
         );
 
-        if (agent.isOnNavMesh)
-            agent.ResetPath();
+        agent.isStopped = true;
 
         Log("Pause de patrouille.");
     }
@@ -150,7 +215,20 @@ public class DogPatrol : MonoBehaviour
         if (!agent.isOnNavMesh)
             return;
 
-        stuckTimer = 0f;
+        if (TryChooseDestination(false))
+            return;
+
+        Log("Aucune destination trouvée. Nouvelle tentative.");
+
+        StartWaiting();
+    }
+
+    private bool TryChooseDestination(bool changingDirection)
+    {
+        if (!agent.isOnNavMesh)
+            return false;
+
+        NavMeshPath path = new NavMeshPath();
 
         for (int i = 0; i < maxAttempts; i++)
         {
@@ -169,23 +247,54 @@ public class DogPatrol : MonoBehaviour
                 continue;
             }
 
-            NavMeshPath path = new NavMeshPath();
-
-            if (agent.CalculatePath(hit.position, path) &&
-                path.status == NavMeshPathStatus.PathComplete)
+            // Éviter les destinations trop proches.
+            if (Vector3.Distance(
+                transform.position,
+                hit.position) <
+                Mathf.Max(
+                    minimumDestinationDistance,
+                    agent.stoppingDistance + 0.2f))
             {
-                agent.isStopped = false;
-
-                if (agent.SetDestination(hit.position))
-                {
-                    Log("Nouvelle destination : " + hit.position);
-                    return;
-                }
+                continue;
             }
+
+            // Éviter de sélectionner presque la même cible.
+            if (changingDirection &&
+                Vector3.Distance(
+                    agent.destination,
+                    hit.position) < minimumDestinationDistance)
+            {
+                continue;
+            }
+
+            if (!agent.CalculatePath(hit.position, path))
+                continue;
+
+            if (path.status != NavMeshPathStatus.PathComplete)
+                continue;
+
+            if (!agent.SetPath(path))
+                continue;
+
+            agent.isStopped = false;
+
+            stuckTimer = 0f;
+            isWaiting = false;
+
+            ResetDirectionChangeTimer();
+
+            Log("Nouvelle destination : " + hit.position);
+
+            return true;
         }
 
-        Log("Aucune destination trouvée. Nouvelle tentative.");
-        StartWaiting();
+        return false;
+    }
+
+    public void SetNewPatrolCenter(Vector3 newCenter)
+    {
+        startingPosition = newCenter;
+        RestartPatrol();
     }
 
     private void Log(string message)
@@ -199,15 +308,10 @@ public class DogPatrol : MonoBehaviour
         Gizmos.color = Color.cyan;
 
         Gizmos.DrawWireSphere(
-            Application.isPlaying ? startingPosition : transform.position,
+            Application.isPlaying
+                ? startingPosition
+                : transform.position,
             patrolRadius
         );
-    }
-    
-    
-    public void SetNewPatrolCenter(Vector3 newCenter)
-    {
-        startingPosition = newCenter;
-        RestartPatrol();
     }
 }

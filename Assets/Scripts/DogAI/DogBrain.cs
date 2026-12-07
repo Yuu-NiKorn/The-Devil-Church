@@ -5,6 +5,7 @@ using UnityEngine.AI;
 [RequireComponent(typeof(DogVision))]
 [RequireComponent(typeof(DogPatrol))]
 [RequireComponent(typeof(DogHearing))]
+[RequireComponent(typeof(DogChase))]
 public class DogBrain : MonoBehaviour
 {
     public enum DogState
@@ -49,6 +50,7 @@ public class DogBrain : MonoBehaviour
     private DogVision vision;
     private DogPatrol patrol;
     private DogHearing hearing;
+    private DogChase chase;
 
     private DogState currentState;
     private Vector3 lastKnownPosition;
@@ -71,6 +73,7 @@ public class DogBrain : MonoBehaviour
         vision = GetComponent<DogVision>();
         patrol = GetComponent<DogPatrol>();
         hearing = GetComponent<DogHearing>();
+        chase = GetComponent<DogChase>();
     }
     private void Start()
     {
@@ -134,7 +137,7 @@ public class DogBrain : MonoBehaviour
         }
 
         // Le chien repère visuellement le joueur.
-        if (vision.CanSeePlayer &&
+        if (vision.CanSeePlayer && vision.HasCurrentVisibility() &&
             currentState != DogState.Chase)
         {
             ChangeState(DogState.Chase);
@@ -219,23 +222,28 @@ public class DogBrain : MonoBehaviour
 
     private void UpdateChase()
     {
-        if (vision.CanSeePlayer)
+        // Refresh vision now, independently of Update execution order.
+        bool visible = vision.CanSeePlayer && vision.HasCurrentVisibility();
+        if (visible)
         {
             lastKnownPosition = player.position;
             lostSightTimer = 0f;
-            agent.SetDestination(player.position);
+            chase.Observe(player);
         }
         else
         {
             lostSightTimer += Time.deltaTime;
-            agent.SetDestination(lastKnownPosition);
+        }
 
-            if (lostSightTimer >= loseSightDelay)
-                ChangeState(DogState.Search);
+        chase.Tick(visible);
+
+        if (!visible && lostSightTimer >= loseSightDelay)
+        {
+            lastKnownPosition = chase.GetSearchCenter();
+            ChangeState(DogState.Search);
         }
     }
 
-    
     private void UpdateSearch()
     {
         searchTimer += Time.deltaTime;
@@ -259,6 +267,10 @@ public class DogBrain : MonoBehaviour
 
         if (isSearchPaused)
         {
+            // Attendre que le chien soit arrêté.
+            if (agent.velocity.magnitude > minimumMovement)
+                return;
+
             searchPauseTimer += Time.deltaTime;
 
             if (searchPauseTimer >= searchPause)
@@ -280,39 +292,56 @@ public class DogBrain : MonoBehaviour
     {
         isSearchPaused = true;
         searchPauseTimer = 0f;
-        agent.ResetPath();
+
+        agent.isStopped = true;
     }
 
     private void ChooseSearchDestination()
     {
+        NavMeshPath path = new NavMeshPath();
+
         for (int i = 0; i < searchMaxAttempts; i++)
         {
             Vector2 randomPoint =
                 Random.insideUnitCircle * searchRadius;
 
             Vector3 targetPosition = lastKnownPosition +
-                new Vector3(randomPoint.x, 0f, randomPoint.y);
+                                     new Vector3(randomPoint.x, 0f, randomPoint.y);
 
             if (!NavMesh.SamplePosition(
-                targetPosition,
-                out NavMeshHit hit,
-                2f,
-                agent.areaMask))
+                    targetPosition,
+                    out NavMeshHit hit,
+                    2f,
+                    agent.areaMask))
             {
                 continue;
             }
 
-            NavMeshPath path = new NavMeshPath();
-
-            if (agent.CalculatePath(hit.position, path) &&
-                path.status == NavMeshPathStatus.PathComplete)
+            if (Vector3.Distance(
+                    transform.position,
+                    hit.position) <
+                agent.stoppingDistance + 0.5f)
             {
-                agent.SetDestination(hit.position);
-                return;
+                continue;
             }
+
+            if (!agent.CalculatePath(hit.position, path))
+                continue;
+
+            if (path.status != NavMeshPathStatus.PathComplete)
+                continue;
+
+            if (!agent.SetPath(path))
+                continue;
+
+            agent.isStopped = false;
+
+            previousPosition = transform.position;
+            stuckTimer = 0f;
+
+            return;
         }
 
-        // Aucun point accessible trouvé.
         StartSearchPause();
     }
 
@@ -339,6 +368,7 @@ public class DogBrain : MonoBehaviour
 
     private void ChangeState(DogState newState)
     {
+        if (newState != DogState.Chase) chase.End();
         currentState = newState;
 
         switch (currentState)
@@ -377,7 +407,10 @@ public class DogBrain : MonoBehaviour
                 agent.speed = chaseSpeed;
                 lostSightTimer = 0f;
                 lastKnownPosition = player.position;
-                agent.SetDestination(lastKnownPosition);
+                if (forcedChase)
+                    agent.SetDestination(lastKnownPosition);
+                else
+                    chase.Begin(player);
                 break;
 
             case DogState.Search:
@@ -389,6 +422,8 @@ public class DogBrain : MonoBehaviour
                 searchPauseTimer = 0f;
                 isSearchPaused = false;
                 hasReachedSearchCenter = false;
+                previousPosition = transform.position;
+                stuckTimer = 0f;
 
                 agent.SetDestination(lastKnownPosition);
                 break;
