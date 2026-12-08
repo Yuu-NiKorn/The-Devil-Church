@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -39,6 +38,13 @@ public class DogPatrol : MonoBehaviour
     [Header("Debug")]
     [SerializeField] private bool showDebugLogs = false;
 
+    [Header("Room Patrol")]
+    [SerializeField] private bool useRoomPatrol = true;
+    [SerializeField, Min(1)] private int pointsPerRoom = 2;
+    [SerializeField, Min(0.1f)] private float roomSampleDistance = 0.7f;
+    private SearchRoom patrolRoom;
+    private int roomPointCount;
+    private Transform lastRoomPoint;
     private NavMeshAgent agent;
     private Vector3 startingPosition;
 
@@ -177,6 +183,9 @@ public class DogPatrol : MonoBehaviour
 
     public void RestartPatrol()
     {
+        patrolRoom = null;
+        roomPointCount = 0;
+        lastRoomPoint = null;
         waitTimer = 0f;
         stuckTimer = 0f;
         isWaiting = false;
@@ -227,6 +236,8 @@ public class DogPatrol : MonoBehaviour
     {
         if (!agent.isOnNavMesh)
             return false;
+
+        if (useRoomPatrol && TryRoomDestination(changingDirection)) return true;
 
         NavMeshPath path = new NavMeshPath();
 
@@ -289,6 +300,45 @@ public class DogPatrol : MonoBehaviour
         }
 
         return false;
+    }
+
+    private bool TryRoomDestination(bool changingDirection)
+    {
+        var rooms = FindObjectsByType<SearchRoom>(FindObjectsSortMode.None);
+        var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+        bool switchRoom = roomPointCount >= pointsPerRoom;
+        NavMeshPath best = null;
+        SearchRoom chosenRoom = null;
+        Transform chosenPoint = null;
+        float bestScore = float.NegativeInfinity;
+        foreach (var room in rooms)
+        {
+            if (!room.isActiveAndEnabled || room.SearchPoints == null) continue;
+            foreach (var point in room.SearchPoints)
+            {
+                if (point == null || !point.gameObject.activeInHierarchy || point == lastRoomPoint) continue;
+                if (!NavMesh.SamplePosition(point.position, out var hit, roomSampleDistance, filter)) continue;
+                if (Vector3.Distance(transform.position, hit.position) < Mathf.Max(minimumDestinationDistance, agent.stoppingDistance + 0.2f)) continue;
+                if (changingDirection && Vector3.Distance(agent.destination, hit.position) < minimumDestinationDistance) continue;
+                var path = new NavMeshPath();
+                if (!agent.CalculatePath(hit.position, path) || path.status != NavMeshPathStatus.PathComplete) continue;
+                float score = Random.value;
+                if (patrolRoom != null && (switchRoom ? room != patrolRoom : room == patrolRoom)) score += 2f;
+                if (score <= bestScore) continue;
+                bestScore = score; best = path; chosenRoom = room; chosenPoint = point;
+            }
+        }
+        if (best == null || !agent.SetPath(best)) return false;
+        if (chosenRoom != patrolRoom) roomPointCount = 0;
+        patrolRoom = chosenRoom;
+        lastRoomPoint = chosenPoint;
+        roomPointCount++;
+        agent.isStopped = false;
+        stuckTimer = 0f;
+        isWaiting = false;
+        ResetDirectionChangeTimer();
+        Log("Salle : " + patrolRoom.name + " / " + chosenPoint.name);
+        return true;
     }
 
     public void SetNewPatrolCenter(Vector3 newCenter)

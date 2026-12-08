@@ -6,6 +6,7 @@ using UnityEngine.AI;
 [RequireComponent(typeof(DogPatrol))]
 [RequireComponent(typeof(DogHearing))]
 [RequireComponent(typeof(DogChase))]
+[RequireComponent(typeof(DogSearch))]
 public class DogBrain : MonoBehaviour
 {
     public enum DogState
@@ -51,6 +52,8 @@ public class DogBrain : MonoBehaviour
     private DogPatrol patrol;
     private DogHearing hearing;
     private DogChase chase;
+    private DogSearch search;
+    private Vector3 searchDirection;
 
     private DogState currentState;
     private Vector3 lastKnownPosition;
@@ -74,6 +77,7 @@ public class DogBrain : MonoBehaviour
         patrol = GetComponent<DogPatrol>();
         hearing = GetComponent<DogHearing>();
         chase = GetComponent<DogChase>();
+        search = GetComponent<DogSearch>();
     }
     private void Start()
     {
@@ -240,6 +244,7 @@ public class DogBrain : MonoBehaviour
         if (!visible && lostSightTimer >= loseSightDelay)
         {
             lastKnownPosition = chase.GetSearchCenter();
+            searchDirection = chase.LastObservedDirection;
             ChangeState(DogState.Search);
         }
     }
@@ -298,47 +303,10 @@ public class DogBrain : MonoBehaviour
 
     private void ChooseSearchDestination()
     {
-        NavMeshPath path = new NavMeshPath();
-
-        for (int i = 0; i < searchMaxAttempts; i++)
+        if (search.TryNext(searchRadius, searchMaxAttempts))
         {
-            Vector2 randomPoint =
-                Random.insideUnitCircle * searchRadius;
-
-            Vector3 targetPosition = lastKnownPosition +
-                                     new Vector3(randomPoint.x, 0f, randomPoint.y);
-
-            if (!NavMesh.SamplePosition(
-                    targetPosition,
-                    out NavMeshHit hit,
-                    2f,
-                    agent.areaMask))
-            {
-                continue;
-            }
-
-            if (Vector3.Distance(
-                    transform.position,
-                    hit.position) <
-                agent.stoppingDistance + 0.5f)
-            {
-                continue;
-            }
-
-            if (!agent.CalculatePath(hit.position, path))
-                continue;
-
-            if (path.status != NavMeshPathStatus.PathComplete)
-                continue;
-
-            if (!agent.SetPath(path))
-                continue;
-
-            agent.isStopped = false;
-
             previousPosition = transform.position;
             stuckTimer = 0f;
-
             return;
         }
 
@@ -394,6 +362,7 @@ public class DogBrain : MonoBehaviour
 
 
             case DogState.Investigate:
+                searchDirection = Vector3.zero;
                 patrol.enabled = false;
                 agent.isStopped = false;
                 agent.speed = investigateSpeed;
@@ -414,6 +383,8 @@ public class DogBrain : MonoBehaviour
                 break;
 
             case DogState.Search:
+                search.Begin(lastKnownPosition, searchDirection);
+                searchDirection = Vector3.zero;
                 patrol.enabled = false;
                 agent.isStopped = false;
                 agent.speed = searchSpeed;

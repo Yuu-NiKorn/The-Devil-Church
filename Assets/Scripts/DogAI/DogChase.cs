@@ -180,6 +180,8 @@ public class DogChase : MonoBehaviour
         return bestPath != null && ApplyPath(bestPath, best);
     }
 
+    public Vector3 LastObservedDirection => lastVelocity.normalized;
+
     public Vector3 GetSearchCenter() => hasDestination ? destination : lastPosition;
 
     public void End()
