@@ -2,7 +2,6 @@
 #define FUR_FIN_LIT_HLSL
 
 #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
-#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #include "./Param.hlsl"
 #include "../Common/Common.hlsl"
