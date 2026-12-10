@@ -70,7 +70,34 @@ public class DogVision : MonoBehaviour
     [SerializeField] private bool showGizmos = true;
     [SerializeField] private bool showDebugLogs = false;
 
+    [Header("Under Table Protection")]
+    [SerializeField] private bool protectUnderTables = true;
+    [SerializeField] private PlayerLowClearance playerLowClearance;
+    [SerializeField] private bool playerUnderCover;
+    private bool previousCover;
+    private CharacterController playerController;
+    private PlayerCrouch playerCrouch;
     private float detectionProgress;
+
+    private void Awake()
+    {
+        if (player == null) return;
+        playerController = player.GetComponentInParent<CharacterController>();
+        playerCrouch = player.GetComponentInParent<PlayerCrouch>();
+    }
+
+    private Vector3 GetPlayerTarget()
+    {
+        return playerController != null ? playerController.bounds.center : player.position + Vector3.up;
+    }
+
+    public bool IsPlayerUnderCover()
+    {
+        if (!protectUnderTables || player == null) return false;
+        if (playerLowClearance == null)
+            playerLowClearance = player.GetComponentInParent<PlayerLowClearance>();
+        return playerLowClearance != null && playerLowClearance.IsHidden;
+    }
 
     public bool CanSeePlayer { get; private set; }
     public float DetectionProgress => detectionProgress;
@@ -88,6 +115,18 @@ public class DogVision : MonoBehaviour
     private void Update()
     {
         VisionZone previousZone = CurrentVisionZone;
+
+        playerUnderCover = IsPlayerUnderCover();
+        if (showDebugLogs && previousCover != playerUnderCover)
+            Debug.Log("[DogVision] Under cover: " + playerUnderCover, this);
+        previousCover = playerUnderCover;
+        if (playerUnderCover)
+        {
+            detectionProgress = 0f;
+            CanSeePlayer = false;
+            CurrentVisionZone = VisionZone.None;
+            return;
+        }
 
         CurrentVisionZone = GetVisionZone(
             out float currentDetectionTime
@@ -128,11 +167,10 @@ public class DogVision : MonoBehaviour
     {
         currentDetectionTime = detectionTime;
 
-        if (eyePoint == null || player == null)
+        if (eyePoint == null || player == null || IsPlayerUnderCover())
             return VisionZone.None;
 
-        Vector3 targetPosition =
-            player.position + Vector3.up;
+        Vector3 targetPosition = GetPlayerTarget();
 
         Vector3 direction =
             targetPosition - eyePoint.position;
@@ -245,7 +283,7 @@ public class DogVision : MonoBehaviour
         float multiplier = 1f;
 
         if (useCrouchDetection &&
-            Input.GetKey(crouchKey))
+            (playerCrouch != null ? playerCrouch.IsCrouching : Input.GetKey(crouchKey)))
         {
             multiplier *= crouchVisibilityMultiplier;
         }
@@ -314,7 +352,7 @@ public class DogVision : MonoBehaviour
 
             Gizmos.DrawLine(
                 eyePoint.position,
-                player.position + Vector3.up
+                GetPlayerTarget()
             );
         }
     }
@@ -350,6 +388,3 @@ public class DogVision : MonoBehaviour
         }
     }
 }
-
-
-

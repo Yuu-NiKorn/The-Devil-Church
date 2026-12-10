@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(CharacterController))]
@@ -39,12 +38,14 @@ public class PlayerNoise : MonoBehaviour
     [SerializeField] private bool showGizmos = true;
 
     private CharacterController controller;
+    private PlayerCrouch playerCrouch;
     private float noiseTimer;
     private float lastNoiseRadius;
 
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        playerCrouch = GetComponent<PlayerCrouch>();
     }
 
     private void Update()
@@ -55,7 +56,7 @@ public class PlayerNoise : MonoBehaviour
         bool isMoving =
             horizontalVelocity.magnitude > 0.15f;
 
-        bool isCrouching = Input.GetKey(crouchKey);
+        bool isCrouching = playerCrouch != null ? playerCrouch.IsCrouching : Input.GetKey(crouchKey);
         bool isRunning = Input.GetKey(sprintKey);
 
         if (!isMoving || !controller.isGrounded)

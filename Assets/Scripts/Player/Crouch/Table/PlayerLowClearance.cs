@@ -40,13 +40,19 @@ public class PlayerLowClearance : MonoBehaviour
     private CharacterController controller;
 
     private bool lowClearanceDetected;
+    [SerializeField] private bool isHidden;
+
+    // Test at the actual player position, not the anticipated position.
+    public bool IsHidden => isActiveAndEnabled && crouch != null &&
+        controller != null && crouch.IsCrouching &&
+        !CanFitHeight(standingHeight, transform.position);
     private float detectedHeight;
 
     private void Awake()
     {
         if (crouch != null)
         {
-            controller = crouch.Controller;
+            controller = crouch.GetComponent<CharacterController>();
         }
     }
 
@@ -56,6 +62,7 @@ public class PlayerLowClearance : MonoBehaviour
             return;
 
         HandleClearance();
+        isHidden = IsHidden;
     }
 
     private void HandleClearance()

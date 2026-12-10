@@ -55,7 +55,7 @@ public class DogBrain : MonoBehaviour
     private DogSearch search;
     private Vector3 searchDirection;
 
-    private DogState currentState;
+    [SerializeField] private DogState currentState;
     private Vector3 lastKnownPosition;
 
     private float lostSightTimer;
@@ -64,6 +64,7 @@ public class DogBrain : MonoBehaviour
     private float searchPauseTimer;
 
     private bool forcedChase;
+    [SerializeField] private bool debugForcedChase;
     private bool isSearchPaused;
     private bool hasReachedSearchCenter;
 
@@ -130,6 +131,7 @@ public class DogBrain : MonoBehaviour
         if (!agent.isOnNavMesh || player == null)
             return;
 
+        debugForcedChase = forcedChase;
         // La poursuite forcée reste prioritaire.
         if (forcedChase)
         {

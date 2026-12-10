@@ -11,12 +11,13 @@ GameObject:
   - component: {fileID: 4707881384883555781}
   - component: {fileID: 3333028991426126481}
   - component: {fileID: 809411619505306003}
+  - component: {fileID: 2303745690322551424}
   m_Layer: 0
   m_Name: Crypt_PillarSet_Prefab
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 2147483647
   m_IsActive: 1
 --- !u!4 &4707881384883555781
 Transform:
@@ -26,7 +27,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4431729187644049476}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.7071068, y: -0, z: -0, w: 0.7071067}
+  m_LocalRotation: {x: -0.7069834, y: 0, z: 0, w: 0.7072302}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 52.8, y: 52.79999, z: 52.79999}
   m_ConstrainProportionsScale: 0
@@ -36,7 +37,7 @@ Transform:
   - {fileID: 3990948363309740040}
   - {fileID: 7402819513639574992}
   m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -89.98, y: 0, z: 0}
 --- !u!33 &3333028991426126481
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -94,6 +95,27 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &2303745690322551424
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4431729187644049476}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.017807286, y: 0.017807283, z: 0.005738387}
+  m_Center: {x: 0, y: 0, z: 0.0028662926}
 --- !u!1001 &981811401987525378
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -158,6 +180,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Crypt_Pillar_Chapiteau_Prefab
       objectReference: {fileID: 0}
+    - target: {fileID: 8374313332256608208, guid: 124072d4ed557bd45930f50024666938, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -179,6 +205,10 @@ PrefabInstance:
     - target: {fileID: 3742748919417330032, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
       propertyPath: m_Name
       value: Crypt_Arch_Wall_Prefab
+      objectReference: {fileID: 0}
+    - target: {fileID: 3742748919417330032, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     - target: {fileID: 4087925835211244490, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
       propertyPath: m_LocalScale.x
@@ -253,6 +283,10 @@ PrefabInstance:
     - target: {fileID: 3742748919417330032, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
       propertyPath: m_Name
       value: Crypt_Arch_Wall_Prefab (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 3742748919417330032, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     - target: {fileID: 4087925835211244490, guid: 05b8b0f6ea1d82d49a7e1f413f267e4b, type: 3}
       propertyPath: m_LocalScale.x
@@ -379,6 +413,10 @@ PrefabInstance:
     - target: {fileID: 8557080127413833037, guid: 2892a2ca79b9c98498c8ee223ffce750, type: 3}
       propertyPath: m_Name
       value: Crypt_Pillar_Prefab
+      objectReference: {fileID: 0}
+    - target: {fileID: 8557080127413833037, guid: 2892a2ca79b9c98498c8ee223ffce750, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -17,11 +17,13 @@ public class DogKill : MonoBehaviour
     [SerializeField] private PlayerDeath playerDeath;
 
     private DogBrain brain;
+    private DogVision vision;
     private bool hasKilledPlayer;
 
     private void Awake()
     {
         brain = GetComponent<DogBrain>();
+        vision = GetComponent<DogVision>();
     }
 
     private void Update()
@@ -31,6 +33,9 @@ public class DogKill : MonoBehaviour
 
         if (killOnlyDuringChase &&
             brain.CurrentState != DogBrain.DogState.Chase)
+            return;
+
+        if (!brain.IsForcedChase && vision != null && vision.IsPlayerUnderCover())
             return;
 
         Vector3 dogPosition = transform.position;

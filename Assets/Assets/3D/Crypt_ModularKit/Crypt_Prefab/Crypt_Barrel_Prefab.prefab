@@ -58,7 +58,11 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: b8d115c88236bb74a85ab1107847792d, type: 2}
     - target: {fileID: 919132149155446097, guid: c3b8435c32a935f41858c8d5c87dc94c, type: 3}
       propertyPath: m_Name
-      value: Barrel
+      value: Crypt_Barrel_Prefab
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c3b8435c32a935f41858c8d5c87dc94c, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
