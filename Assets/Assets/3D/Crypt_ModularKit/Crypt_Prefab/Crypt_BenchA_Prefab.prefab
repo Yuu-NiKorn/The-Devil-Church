@@ -54,7 +54,11 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 544a61e8c994994439ea28d501ce7e03, type: 2}
     - target: {fileID: 919132149155446097, guid: c2982b2f31e955f4181bbe8608ef82ab, type: 3}
       propertyPath: m_Name
-      value: BenchA_Export
+      value: Crypt_BenchA_Prefab
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c2982b2f31e955f4181bbe8608ef82ab, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

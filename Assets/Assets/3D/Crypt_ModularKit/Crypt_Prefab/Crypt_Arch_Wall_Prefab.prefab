@@ -58,7 +58,11 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: e8104f18464adf642ac6565b37d733e4, type: 2}
     - target: {fileID: 919132149155446097, guid: 5f472e3bbde534443805f5d315a46abc, type: 3}
       propertyPath: m_Name
-      value: ArchWall 1 (13)
+      value: Crypt_Arch_Wall_Prefab
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 5f472e3bbde534443805f5d315a46abc, type: 3}
+      propertyPath: m_StaticEditorFlags
+      value: 2147483647
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
