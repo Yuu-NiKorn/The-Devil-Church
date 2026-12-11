@@ -2360,9 +2360,33 @@ MonoBehaviour:
       data:
         shaderGraph: {fileID: 4333940904281232215, guid: 72783e2b40d6e6e4392e158732a3fe9d, type: 3}
         materialSettings:
-          m_PropertyNames: []
-          m_PropertyValues: []
-          renderQueue: -1
+          m_PropertyNames:
+          - _AlphaClip
+          - _AlphaToMask
+          - _Blend
+          - _CastShadows
+          - _Cull
+          - _DstBlend
+          - _DstBlendAlpha
+          - _QueueControl
+          - _SrcBlend
+          - _SrcBlendAlpha
+          - _Surface
+          - _ZWrite
+          m_PropertyValues:
+          - 1
+          - 0
+          - 0
+          - 0
+          - 0
+          - 10
+          - 10
+          - 0
+          - 5
+          - 1
+          - 1
+          - 0
+          renderQueue: 3000
 --- !u!114 &8926484042661614966
 MonoBehaviour:
   m_ObjectHideFlags: 0
